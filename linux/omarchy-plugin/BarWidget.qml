@@ -130,7 +130,7 @@ Ui.BarWidget {
 
           visible: false
           textFormat: Text.PlainText
-          text: ["88ms" + lossSuffix, "8.8s" + lossSuffix, "Failed"].join("\n")
+          text: ["88ms" + lossSuffix, "8.8s" + lossSuffix].join("\n")
           font: title.font
         }
       }
