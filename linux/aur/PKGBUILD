@@ -1,6 +1,6 @@
 # Maintainer: Calling Codes <https://callingcodes.com/fivebars/support>
 pkgname=fivebarsd
-pkgver=1.2.0
+pkgver=1.3.0
 pkgrel=1
 pkgdesc='Connection quality daemon behind the Fivebars widgets for Omarchy and Waybar'
 arch=('x86_64' 'aarch64')
