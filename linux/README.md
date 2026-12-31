@@ -13,14 +13,31 @@ pass the vectors in [`spec/`](../spec).
 
 ## Install fivebarsd
 
+### From GitHub Releases (no Rust toolchain required)
+
+Download the static binary for your architecture (`x86_64` or `aarch64`), verify its checksum, and
+extract it into `~/.local/bin` (already on `omarchy-shell`'s `PATH`):
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSLO https://github.com/callingcodes/fivebars/releases/latest/download/fivebarsd-linux-x86_64.tar.gz
+curl -fsSLO https://github.com/callingcodes/fivebars/releases/latest/download/SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt
+tar -xzf fivebarsd-linux-x86_64.tar.gz -C ~/.local/bin fivebarsd
+```
+
+### From source
+
 From a checkout, with Rust 1.88 or later:
 
 ```sh
 make build-linux
-sudo install -Dm755 linux/fivebarsd/target/release/fivebarsd /usr/local/bin/fivebarsd
+install -Dm755 linux/fivebarsd/target/release/fivebarsd ~/.local/bin/fivebarsd
 ```
 
-On Arch, from the first release that contains `linux/` (1.1.0 does not):
+### Arch Linux `PKGBUILD`
+
+From the first tagged release that contains `linux/` (1.1.0 does not):
 
 ```sh
 cd linux/aur
@@ -85,6 +102,13 @@ omarchy bar set com.callingcodes.fivebars hostname example.com
 
 The widget shows a warning triangle and `Failed` when it cannot run `fivebarsd`. The panel says why.
 The plugin tries again after 1 s, then doubles the wait up to 30 s.
+
+To remove the plugin:
+
+```sh
+omarchy plugin disable com.callingcodes.fivebars
+omarchy plugin remove com.callingcodes.fivebars
+```
 
 ## Set up Waybar
 
