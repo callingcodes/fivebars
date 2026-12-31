@@ -9,6 +9,7 @@ test-mac:
 	cd $(MACOS) && if [ ! -d .build/artifacts/sparkle ]; then swift package --disable-keychain resolve; fi && swift test
 
 test-linux:
+	node --test linux/tests/settings_model.test.mjs
 	cd $(DAEMON) && cargo test
 	cd $(DAEMON) && cargo clippy --all-targets -- -D warnings
 
@@ -28,4 +29,4 @@ lint:
 	jq -e --arg v "$$(tr -d '[:space:]' < VERSION)" '.schemaVersion == 1 and .version == $$v' manifest.json >/dev/null
 	@jq -r '.entryPoints[]' manifest.json | while IFS= read -r ep; do test -f "$$ep" || { echo "missing entryPoint: $$ep" >&2; exit 1; }; done
 	@test -z "$$(git ls-files -s | awk '$$1 == "120000" { print }')" || { echo "tracked symlinks break omarchy plugin validate" >&2; exit 1; }
-	if command -v node >/dev/null; then node --check site/assets/site.js site/assets/email.js; fi
+	if command -v node >/dev/null; then for js in site/assets/site.js site/assets/email.js linux/omarchy-plugin/SettingsModel.js; do node --check "$$js" || exit 1; done; fi
