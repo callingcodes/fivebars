@@ -1,0 +1,19 @@
+[package]
+name = "fivebarsd"
+edition = "2024"
+rust-version = "1.88"
+description = "Connection quality daemon behind the Fivebars bar widgets"
+license = "MIT"
+publish = false
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
