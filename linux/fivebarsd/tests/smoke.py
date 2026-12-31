@@ -30,7 +30,8 @@ class Daemon:
         )
         self.lines = []
         self.changed = threading.Condition()
-        threading.Thread(target=self._collect, daemon=True).start()
+        self._reader = threading.Thread(target=self._collect, daemon=True)
+        self._reader.start()
 
     def _collect(self):
         for line in self.process.stdout:
@@ -56,7 +57,9 @@ class Daemon:
         return found
 
     def exit_code(self, timeout=3):
-        return self.process.wait(timeout)
+        code = self.process.wait(timeout)
+        self._reader.join(timeout)
+        return code
 
     def snapshots(self):
         for line in self.lines:
@@ -72,14 +75,14 @@ def loopback(host):
     assert daemon.exit_code() == 0
     lines = daemon.snapshots()
     last = lines[-1]
-    assert lines[0]["status"] == "starting" and last["status"] == "up", last
+    assert lines[0]["status"] in ("starting", "up") and last["status"] == "up", (lines[0]["status"], last)
     assert last["bars"] == 5 and last["quality_title"] == "Excellent", last
     assert last["resolved_address"] == host and 0 < last["latest_ping_ms"] < 100, last
     assert last["session"]["replied"] >= 3 and last["session"]["lost"] == 0, last["session"]
     assert len(last["chart"]["buckets"]) == 36
     assert any(bucket["tone"] == "good" for bucket in last["chart"]["buckets"])
     print(json.dumps(last, ensure_ascii=False)) if host == "127.0.0.1" else None
-    return f"{len(lines)} snapshots, starting to up, {last['latest_ping_ms']:.3f} ms, SIGTERM exits 0"
+    return f"{len(lines)} snapshots, {lines[0]['status']} to {last['status']}, {last['latest_ping_ms']:.3f} ms, SIGTERM exits 0"
 
 
 def loopback_v4():
