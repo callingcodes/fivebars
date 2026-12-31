@@ -1,0 +1,3 @@
+singleton FivebarsService 1.0 FivebarsService.qml
+Panel 1.0 Panel.qml
+SignalBars 1.0 SignalBars.qml

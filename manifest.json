@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "id": "com.callingcodes.fivebars",
+  "name": "Fivebars",
+  "version": "1.1.0",
+  "author": "Calling Codes",
+  "description": "Connection quality as five signal bars, with the latest ping, packet loss and a 5-minute chart",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "linux/omarchy-plugin/BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Fivebars",
+    "description": "Connection quality as five signal bars and the latest ping",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "hostname": "1.1.1.1",
+      "pingIntervalSecs": 1,
+      "slowPingThresholdMs": 100,
+      "display": "iconAndText",
+      "lossMode": "whenLossy",
+      "notifications": false,
+      "daemonPath": "fivebarsd"
+    },
+    "schema": [
+      {
+        "key": "hostname",
+        "type": "string",
+        "label": "Host to ping",
+        "defaultValue": "1.1.1.1",
+        "description": "A name or a numeric address."
+      },
+      {
+        "key": "pingIntervalSecs",
+        "type": "integer",
+        "label": "Ping every (seconds)",
+        "min": 1,
+        "max": 60,
+        "step": 1,
+        "defaultValue": 1
+      },
+      {
+        "key": "slowPingThresholdMs",
+        "type": "integer",
+        "label": "Slow ping threshold (ms)",
+        "min": 50,
+        "max": 2000,
+        "step": 10,
+        "defaultValue": 100,
+        "description": "Pings slower than this lower the quality."
+      },
+      {
+        "key": "display",
+        "type": "enum",
+        "label": "Display",
+        "options": ["iconAndText", "iconOnly", "textOnly"],
+        "defaultValue": "iconAndText"
+      },
+      {
+        "key": "lossMode",
+        "type": "enum",
+        "label": "Packet loss text",
+        "options": ["off", "whenLossy", "always"],
+        "defaultValue": "whenLossy"
+      },
+      {
+        "key": "notifications",
+        "type": "boolean",
+        "label": "Connection up and down notifications",
+        "defaultValue": false
+      },
+      {
+        "key": "daemonPath",
+        "type": "string",
+        "label": "fivebarsd command",
+        "defaultValue": "fivebarsd",
+        "description": "A command on the shell's PATH, or an absolute path."
+      }
+    ]
+  }
+}

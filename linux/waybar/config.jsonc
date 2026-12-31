@@ -1,0 +1,17 @@
+{
+  "custom/fivebars": {
+    // Waybar runs this through a shell. `fivebarsd --help` lists the options, such as --host.
+    "exec": "exec fivebarsd --format waybar",
+    "return-type": "json",
+    "exec-on-event": false,
+    "restart-interval": 5,
+    "format": "{icon} {text}",
+    // Waybar looks an icon up by status first ("down", "starting"). "up" has none, so it takes the
+    // icon of the score from the list: one for each of the five bars. Needs a Nerd Font.
+    "format-icons": {
+      "down": "󰀪",
+      "starting": "󰣽",
+      "default": ["󰣾", "󰣴", "󰣶", "󰣸", "󰣺"]
+    }
+  }
+}
