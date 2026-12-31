@@ -1,5 +1,5 @@
 // Renders the DMG window background (640x400 points) at 1x and 2x, then joins them into one TIFF.
-// Usage: swift Resources/DMG/background.swift <IBMPlexSans-Regular.ttf> <out-dir>
+// Usage: swift macos/Resources/DMG/background.swift <IBMPlexSans-Regular.ttf> <out-dir>
 // Card stock and ink from site/assets/site.css. The cue between the two icons is the menu bar glyph
 // itself: five bars rising into an arrowhead, centred between the icons on their centre line.
 import AppKit

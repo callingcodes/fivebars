@@ -1,12 +1,12 @@
 .PHONY: test test-mac test-linux smoke-linux build-mac build-linux lint
 
+MACOS := macos
 DAEMON := linux/fivebarsd
 
 test: test-mac test-linux
 
 test-mac:
-	@if [ ! -d .build/artifacts/sparkle ]; then swift package --disable-keychain resolve; fi
-	swift test
+	cd $(MACOS) && if [ ! -d .build/artifacts/sparkle ]; then swift package --disable-keychain resolve; fi && swift test
 
 test-linux:
 	cd $(DAEMON) && cargo test

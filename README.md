@@ -1,14 +1,16 @@
 # Fivebars
 
-Fivebars puts your internet connection in the Mac menu bar: five signal bars and your latest
-ping time, updated every second by default. All five bars means fast and steady; fewer means slow or lost
-pings. A native Swift app for Apple silicon Macs running macOS 14 or later. No account, no
-tracking: it pings one host you choose and checks for updates once a day.
+Fivebars puts your internet connection in the Mac menu bar and the Linux bar: five signal bars and
+your latest ping time, updated every second by default. All five bars means fast and steady; fewer
+means slow or lost pings. Native Swift app for Apple silicon Macs (macOS 14 or later), plus a Rust
+daemon (`fivebarsd`), Omarchy 4 plugin, and Waybar module for Linux. No account, no tracking: it
+pings one host you choose (and on macOS checks for updates once a day).
 
 <p align="center"><img src="site/assets/popover.webp" width="420" alt="The Fivebars menu under the menu bar item: quality word, host, a five-minute latency chart and statistics"></p>
 
-- **Download**: <https://callingcodes.com/fivebars/download/latest> (notarized DMG; the app
+- **Download (macOS)**: <https://callingcodes.com/fivebars/download/latest> (notarized DMG; the app
   then updates itself through Sparkle)
+- **Linux (Omarchy 4 and Waybar)**: see [linux/README.md](linux/README.md)
 - Website: <https://callingcodes.com/fivebars> (support: <https://callingcodes.com/fivebars/support>,
   privacy: <https://callingcodes.com/fivebars/privacy>)
 - Bundle identifier: `com.callingcodes.fivebars`
@@ -61,16 +63,32 @@ tracking: it pings one host you choose and checks for updates once a day.
 
 ## Build from source
 
+### macOS
+
 Requires Xcode 16 or later (Swift 6 toolchain) on an Apple silicon Mac.
 
 ```sh
 scripts/build-app.sh            # builds build/Fivebars.app (release, arm64, ad-hoc signed)
 scripts/build-app.sh --install  # also quits a running copy and installs to /Applications
-swift test                      # runs the FivebarsCore unit tests
+make test-mac                   # runs the FivebarsCore unit tests and shared spec vectors
 ```
 
-`swift run Fivebars` works for quick iteration, but notifications, launch at login and updates
-need the bundled app.
+`(cd macos && swift run Fivebars)` works for quick iteration, but notifications, launch at login
+and updates need the bundled app.
+
+### Linux and Omarchy
+
+Requires Rust 1.88 or later. See [linux/README.md](linux/README.md) for full setup, Waybar config,
+and the Arch `PKGBUILD`.
+
+```sh
+make build-linux
+sudo install -Dm755 linux/fivebarsd/target/release/fivebarsd /usr/local/bin/fivebarsd
+omarchy plugin add https://github.com/callingcodes/fivebars.git --enable
+```
+
+Run `make test-linux` for unit tests, shared spec vectors, and clippy, and `make smoke-linux` for
+the live loopback smoke suite.
 
 The version lives in one place, the `VERSION` file (`major.minor.patch`). `build-app.sh` writes it
 to `CFBundleShortVersionString` and derives `CFBundleVersion` from it (major × 10000 + minor × 100 +
@@ -114,7 +132,7 @@ Stored in the `com.callingcodes.fivebars` user defaults domain:
 Example: `defaults write com.callingcodes.fivebars PingTimeout -float 2` (then restart Fivebars).
 
 Sparkle keeps its own keys in the same domain (`SUEnableAutomaticChecks`, `SUAutomaticallyUpdate`,
-`SULastCheckTime`, ...). The defaults it starts from are in `Resources/Info.plist`: the feed
+`SULastCheckTime`, ...). The defaults it starts from are in `macos/Resources/Info.plist`: the feed
 `https://callingcodes.com/fivebars/appcast.xml`, the public EdDSA key, daily checks
 (`SUScheduledCheckInterval` 86400), no automatic install, no system profile. Update checks send the
 User-Agent `Fivebars/<version> Sparkle/<version> macOS/<major.minor>`, which callingcodes.com counts
@@ -153,31 +171,25 @@ Releases are notarized, signed for Sparkle and served from callingcodes.com by
 ## Project layout
 
 ```
-Package.swift                     SwiftPM, macOS 14+, Swift 6
-Sources/FivebarsCore/             UI-free logic (unit tested)
-  QualityScorer.swift             scoring, weighting, bar mapping, monotonic clock
-  StatCounter.swift               statistics + JSON store
-  PingLedger.swift                books each ping's outcome against session / all-time counters
-  ConnectionWatchdog.swift        up/down state machine: restarts, grace, back-off, alerts
-  DownReason.swift                typed reason the connection is down (no host, no network, ...)
-  Pinger.swift                    unprivileged ICMP echo (SOCK_DGRAM)
-  AddressSelector.swift           picks which resolved address to ping, falls back on failure
-Sources/Fivebars/                 the app
-  FivebarsApp.swift               entry point, AppDelegate, notifications, launch at login
-  Updater.swift                   Sparkle updater, User-Agent, update settings
-  MainMenu.swift                  hidden main menu carrying standard shortcuts (paste, close)
-  Monitor.swift                   timers, watchdog wiring, sleep/wake, network changes
-  Preferences.swift               UserDefaults-backed settings
-  Presentation.swift              shared wording and colours for the UI
-  StatusItemController.swift      menu bar item, icon drawing, context menu
-  StatusMenuView.swift            menu header (chart, stats)
-  SettingsView.swift              settings window
-Tests/FivebarsCoreTests/          Swift Testing tests
-  FivebarsCoreTests.swift         scoring, stats, ICMP packets, ledger, address selection
-  ConnectionWatchdogTests.swift   outage detection, sleep/wake, network churn, alerts
-Resources/Info.plist              bundle metadata (LSUIElement)
 VERSION                           the version (single source)
-scripts/build-app.sh              build, embed Sparkle, sign, install
+Makefile                          test, build, smoke, and lint entry points
+manifest.json                     Omarchy 4 plugin manifest (points into linux/omarchy-plugin/)
+spec/                             shared contract between macOS and Linux
+  protocol.schema.json            NDJSON Snapshot/Command schema (Draft 2020-12)
+  vectors.json                    135 golden test vectors run by both Swift and Rust tests
+macos/                            macOS app (Swift 6, macOS 14+)
+  Package.swift                   SwiftPM manifest
+  Sources/FivebarsCore/           UI-free logic (scoring, stats, ledger, watchdog, ICMP, selector)
+  Sources/Fivebars/               menu bar app, Sparkle updater, settings, popover chart
+  Tests/FivebarsCoreTests/        Swift Testing unit tests and shared spec vector tests
+  Resources/Info.plist            bundle metadata (LSUIElement)
+linux/                            Linux daemon, UIs, and packaging
+  fivebarsd/                      Rust ICMP/Netlink/logind daemon (NDJSON + Waybar output)
+  omarchy-plugin/                 Omarchy 4 Quickshell bar widget and popup panel
+  waybar/                         Waybar custom module config and stylesheet
+  aur/PKGBUILD                    Arch Linux package build for fivebarsd
+  README.md                       Linux, Omarchy, and Waybar setup guide
+scripts/build-app.sh              build macOS app, embed Sparkle, sign, install
 scripts/release.sh                release: notarize, zip, DMG, appcast, R2 upload
 docs/RELEASING.md                 the release process and one-time setup
 release-notes/<version>.html      written per release, embedded in the appcast
