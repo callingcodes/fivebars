@@ -72,11 +72,11 @@ Developer ID build), and check that it relaunches as the new version.
    Check: `xcrun notarytool history --keychain-profile fivebars-notary`.
 3. **Back up the Sparkle EdDSA private key.** It lives in the login Keychain (item
    "Private key for signing Sparkle updates", account `ed25519`); its public half is `SUPublicEDKey`
-   in `Resources/Info.plist`. Export it to a path you choose and store it in your password manager:
-   `.build/artifacts/sparkle/Sparkle/bin/generate_keys -x <path>/fivebars-sparkle-ed25519.key`
+   in `macos/Resources/Info.plist`. Export it to a path you choose and store it in your password manager:
+   `macos/.build/artifacts/sparkle/Sparkle/bin/generate_keys -x <path>/fivebars-sparkle-ed25519.key`
    (restore with `generate_keys -f <file>`). If it is lost, shipped copies can never be updated
    again. Never commit it.
 4. **Wrangler login** for `--publish`: `npx wrangler login`.
 
-Sparkle is pinned exactly in `Package.swift` (2.10.0). Updating it is a deliberate change: build,
+Sparkle is pinned exactly in `macos/Package.swift` (2.10.0). Updating it is a deliberate change: build,
 then test an update from the previous release.

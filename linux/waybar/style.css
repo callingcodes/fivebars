@@ -1,0 +1,21 @@
+#custom-fivebars {
+  padding: 0 8px;
+  min-width: 5.5em;
+  font-feature-settings: "tnum";
+}
+
+#custom-fivebars.good {
+  color: #30d158;
+}
+
+#custom-fivebars.warn {
+  color: #ff9f0a;
+}
+
+#custom-fivebars.bad {
+  color: #ff453a;
+}
+
+#custom-fivebars.neutral {
+  opacity: 0.6;
+}

@@ -12,6 +12,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MACOS="$ROOT/macos"
 APP="${APP:-$ROOT/build/Fivebars.app}"
 IDENTITY="${IDENTITY:--}"
 VERSION="${VERSION:-$(tr -d '[:space:]' < "$ROOT/VERSION")}"
@@ -29,21 +30,21 @@ if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]{1,2})\.([0-9]{1,2})$ ]]; then
 fi
 BUILD_NUMBER=$(( BASH_REMATCH[1] * 10000 + 10#${BASH_REMATCH[2]} * 100 + 10#${BASH_REMATCH[3]} ))
 
-cd "$ROOT"
+cd "$MACOS"
 swift build -c release --arch arm64
 BINDIR="$(swift build -c release --arch arm64 --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BINDIR/Fivebars" "$APP/Contents/MacOS/Fivebars"
-cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$MACOS/Resources/Info.plist" "$APP/Contents/Info.plist"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$APP/Contents/Info.plist"
 
 # App icon: actool compiles the Icon Composer document into Assets.car (the Liquid Glass icon that
 # macOS 26+ renders, light, dark and tinted) plus AppIcon.icns for older systems and Sparkle.
 ICON_TMP="$(mktemp -d)"
-xcrun actool "$ROOT/Resources/Icon/AppIcon.icon" --compile "$APP/Contents/Resources" \
+xcrun actool "$MACOS/Resources/Icon/AppIcon.icon" --compile "$APP/Contents/Resources" \
     --app-icon AppIcon --include-all-app-icons --enable-on-demand-resources NO \
     --development-region en --target-device mac --platform macosx --minimum-deployment-target 14.0 \
     --output-partial-info-plist "$ICON_TMP/icon.plist" --output-format human-readable-text >/dev/null

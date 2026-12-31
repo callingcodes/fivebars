@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fivebars:protocol:1",
+  "title": "fivebarsd protocol",
+  "description": "NDJSON between fivebarsd and its UIs: one JSON object per line, UTF-8. The daemon writes a Snapshot per line on stdout and reads a Command per line on stdin.",
+  "oneOf": [{ "$ref": "#/$defs/Snapshot" }, { "$ref": "#/$defs/Command" }],
+  "$defs": {
+    "Snapshot": {
+      "description": "The complete state to draw. Every key is always present; a value that is not known is null.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_version",
+        "version",
+        "status",
+        "quality_title",
+        "quality_tone",
+        "bars",
+        "score",
+        "latest_ping_ms",
+        "loss_percent",
+        "loss_is_known",
+        "title",
+        "loss_digits",
+        "tooltip",
+        "hostname",
+        "resolved_address",
+        "down_reason",
+        "down_reason_text",
+        "last_error",
+        "config",
+        "chart",
+        "session",
+        "all_time"
+      ],
+      "properties": {
+        "protocol_version": { "type": "integer", "const": 1 },
+        "version": { "description": "App version, as in the VERSION file.", "type": "string" },
+        "status": { "enum": ["starting", "up", "down"] },
+        "quality_title": {
+          "enum": ["Connecting…", "Connection down", "Excellent", "Good", "Fair", "Poor", "Very poor"]
+        },
+        "quality_tone": { "$ref": "#/$defs/Tone" },
+        "bars": { "description": "0 until a score is known, then 1 to 5.", "type": "integer", "minimum": 0, "maximum": 5 },
+        "score": {
+          "description": "Recency-weighted quality, or null until a ping can be scored.",
+          "type": ["number", "null"],
+          "minimum": -2.5,
+          "maximum": 1
+        },
+        "latest_ping_ms": { "type": ["number", "null"], "minimum": 0 },
+        "loss_percent": {
+          "description": "Loss over the averaging window. 0 when loss_is_known is false.",
+          "$ref": "#/$defs/Percent"
+        },
+        "loss_is_known": { "description": "False when no ping is in the averaging window.", "type": "boolean" },
+        "title": {
+          "description": "Fixed-width bar text: \"48ms\", \"48ms (4%)\", \"Failed\" or \"…\". The loss suffix follows loss_mode and its 10 s hold.",
+          "type": "string"
+        },
+        "loss_digits": {
+          "description": "Digits to reserve for the loss suffix, or null to reserve none. 2 from 10 % loss until 30 s after it.",
+          "enum": [null, 1, 2]
+        },
+        "tooltip": { "description": "May hold several lines separated by \\n.", "type": "string" },
+        "hostname": { "type": "string" },
+        "resolved_address": { "description": "Numeric address being pinged.", "type": ["string", "null"] },
+        "down_reason": {
+          "description": "Set only while status is down.",
+          "enum": ["host_not_found", "no_network", "no_replies", "socket_error", null]
+        },
+        "down_reason_text": { "description": "Set only while status is down.", "type": ["string", "null"] },
+        "last_error": {
+          "description": "Raw text of the last failed start, null once pinging starts. May be set before status is down.",
+          "type": ["string", "null"]
+        },
+        "config": { "$ref": "#/$defs/Config" },
+        "chart": { "$ref": "#/$defs/Chart" },
+        "session": { "$ref": "#/$defs/StatCounter" },
+        "all_time": { "$ref": "#/$defs/StatCounter" }
+      },
+      "if": { "properties": { "status": { "const": "down" } } },
+      "then": {
+        "properties": { "down_reason": { "type": "string" }, "down_reason_text": { "type": "string" } }
+      },
+      "else": {
+        "properties": { "down_reason": { "type": "null" }, "down_reason_text": { "type": "null" } }
+      }
+    },
+    "Config": {
+      "description": "The settings in effect, after clamping.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hostname",
+        "ping_interval_secs",
+        "slow_ping_threshold_ms",
+        "ping_timeout_secs",
+        "loss_mode",
+        "notifications"
+      ],
+      "properties": {
+        "hostname": { "type": "string" },
+        "ping_interval_secs": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "slow_ping_threshold_ms": { "type": "number", "exclusiveMinimum": 0 },
+        "ping_timeout_secs": { "type": "number", "exclusiveMinimum": 0 },
+        "loss_mode": { "$ref": "#/$defs/LossMode" },
+        "notifications": { "type": "boolean" }
+      }
+    },
+    "Chart": {
+      "description": "The last 5 minutes of pings in equal time buckets, oldest first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_secs", "y_max_ms", "low_threshold_ms", "high_threshold_ms", "buckets"],
+      "properties": {
+        "window_secs": { "type": "integer", "const": 300 },
+        "y_max_ms": { "description": "Top of the y-axis. Slower replies are capped.", "type": "number", "exclusiveMinimum": 0 },
+        "low_threshold_ms": { "type": "number", "exclusiveMinimum": 0 },
+        "high_threshold_ms": { "type": "number", "exclusiveMinimum": 0 },
+        "buckets": { "type": "array", "items": { "$ref": "#/$defs/ChartBucket" } }
+      }
+    },
+    "ChartBucket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["worst_rtt_ms", "lost", "tone"],
+      "properties": {
+        "worst_rtt_ms": {
+          "description": "Slowest reply in the bucket, or null without a reply.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "lost": { "description": "True when a ping in the bucket was lost.", "type": "boolean" },
+        "tone": { "description": "neutral for an empty bucket, bad when a ping was lost.", "$ref": "#/$defs/Tone" }
+      }
+    },
+    "StatCounter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sent", "replied", "lost", "loss_percent", "average_ms", "fastest_ms", "slowest_ms"],
+      "properties": {
+        "sent": { "$ref": "#/$defs/Count" },
+        "replied": { "$ref": "#/$defs/Count" },
+        "lost": { "$ref": "#/$defs/Count" },
+        "loss_percent": { "$ref": "#/$defs/Percent" },
+        "average_ms": { "description": "0 before the first reply.", "type": "number", "minimum": 0 },
+        "fastest_ms": { "description": "0 before the first reply.", "type": "number", "minimum": 0 },
+        "slowest_ms": { "description": "0 before the first reply.", "type": "number", "minimum": 0 }
+      }
+    },
+    "Command": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        { "$ref": "#/$defs/SetConfig" },
+        { "$ref": "#/$defs/ResetSession" },
+        { "$ref": "#/$defs/ResetAllTime" },
+        { "$ref": "#/$defs/Quit" }
+      ]
+    },
+    "SetConfig": {
+      "description": "Changes the settings that are present and keeps the others.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "set_config" },
+        "hostname": { "description": "Trimmed by the daemon. A blank one is ignored.", "type": "string" },
+        "ping_interval_secs": { "description": "Clamped by the daemon to 1 to 60.", "type": "integer" },
+        "slow_ping_threshold_ms": { "type": "number", "exclusiveMinimum": 0 },
+        "ping_timeout_secs": { "type": "number", "exclusiveMinimum": 0 },
+        "loss_mode": { "$ref": "#/$defs/LossMode" },
+        "notifications": { "type": "boolean" }
+      }
+    },
+    "ResetSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "reset_session" } }
+    },
+    "ResetAllTime": {
+      "description": "Resets the all-time counters of the current host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "reset_all_time" } }
+    },
+    "Quit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "quit" } }
+    },
+    "Tone": { "enum": ["neutral", "good", "warn", "bad"] },
+    "LossMode": { "enum": ["off", "whenLossy", "always"] },
+    "Percent": { "type": "number", "minimum": 0, "maximum": 100 },
+    "Count": { "type": "integer", "minimum": 0 }
+  }
+}

@@ -30,6 +30,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MACOS="$ROOT/macos"
 cd "$ROOT"
 
 TEAM_NAME="Calling Codes"
@@ -44,7 +45,7 @@ TEAM_ID="232ZPKUQMV"
 # certificate (0AE0602C..., expires 2027-02-01) has the same name. Public, not a secret.
 # On renewal: security find-identity -v -p codesigning, and update this line.
 PINNED_SHA1="9B2724121C10B0414AD15A3230FCE816A5B86B85"
-SPARKLE_BIN="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
+SPARKLE_BIN="$MACOS/.build/artifacts/sparkle/Sparkle/bin"
 
 VERSION=""
 ADHOC=0
@@ -119,14 +120,14 @@ publish_release() {
 
 # 0. Preconditions ------------------------------------------------------------------------------------
 step "Preconditions"
-[[ -x "$SPARKLE_BIN/sign_update" ]] || swift package resolve >/dev/null
+[[ -x "$SPARKLE_BIN/sign_update" ]] || (cd "$MACOS" && swift package resolve >/dev/null)
 [[ -x "$SPARKLE_BIN/sign_update" ]] || fail "Sparkle tools not found in $SPARKLE_BIN (run swift build once)"
 "$SPARKLE_BIN/generate_keys" -p >/dev/null 2>&1 || fail "no Sparkle EdDSA key in the login Keychain.
   Restore the backup: $SPARKLE_BIN/generate_keys -f <backup-file>
   (A new key would not match SUPublicEDKey in shipped copies; never generate one for an existing app.)"
 PUBLIC_KEY="$("$SPARKLE_BIN/generate_keys" -p)"
-PLIST_KEY="$(plutil -extract SUPublicEDKey raw Resources/Info.plist)"
-[[ "$PUBLIC_KEY" == "$PLIST_KEY" ]] || fail "the Keychain's EdDSA public key ($PUBLIC_KEY) differs from SUPublicEDKey in Resources/Info.plist ($PLIST_KEY)"
+PLIST_KEY="$(plutil -extract SUPublicEDKey raw "$MACOS/Resources/Info.plist")"
+[[ "$PUBLIC_KEY" == "$PLIST_KEY" ]] || fail "the Keychain's EdDSA public key ($PUBLIC_KEY) differs from SUPublicEDKey in macos/Resources/Info.plist ($PLIST_KEY)"
 
 if [[ $DRY -eq 1 ]]; then
     echo "Dry run: no upload$([[ $NOTARIZE -eq 0 ]] && echo ", no notarization")."
@@ -188,7 +189,7 @@ fi
 
 # 1. Test and build -----------------------------------------------------------------------------------
 step "Tests"
-swift test
+(cd "$MACOS" && swift test)
 
 # Never delete the files of a version that is already (even partly) published.
 PUBLISHED_URLS=("$CONTRACT_DOWNLOAD_BASE/Fivebars-$VERSION.zip" "$CONTRACT_DOWNLOAD_BASE/Fivebars-$VERSION.dmg")
@@ -238,7 +239,7 @@ STAGE="$(mktemp -d)"
 ditto "$APP" "$STAGE/Fivebars.app"
 ln -s /Applications "$STAGE/Applications"
 mkdir "$STAGE/.background"
-cp "$ROOT/Resources/DMG/background.tiff" "$STAGE/.background/background.tiff"
+cp "$MACOS/Resources/DMG/background.tiff" "$STAGE/.background/background.tiff"
 RW="$OUT/Fivebars-rw.dmg"
 rm -f "$RW" "$DMG"
 hdiutil create -quiet -volname "Fivebars" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW"
@@ -246,7 +247,7 @@ rm -rf "$STAGE"
 MOUNT="$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | sed -n 's|.*\(/Volumes/.*\)$|\1|p' | tail -1)"
 [[ -d "$MOUNT" ]] || fail "could not mount $RW"
 # A placeholder volume icon is present during layout so Finder records its parked position.
-cp "$ROOT/Resources/DMG/VolumeIcon.icns" "$MOUNT/.VolumeIcon.icns"
+cp "$MACOS/Resources/DMG/VolumeIcon.icns" "$MOUNT/.VolumeIcon.icns"
 chflags hidden "$MOUNT/.background" "$MOUNT/.VolumeIcon.icns"
 xcrun SetFile -a V "$MOUNT/.background" "$MOUNT/.VolumeIcon.icns"
 VOLUME="$(basename "$MOUNT")"
@@ -289,7 +290,7 @@ then
     echo "warning: Finder layout failed (if denied: System Settings > Privacy & Security > Automation); the DMG keeps the default window" >&2
 fi
 # The volume icon goes in again last: hdiutil -srcfolder drops it, and Finder's layout pass clears it.
-cp "$ROOT/Resources/DMG/VolumeIcon.icns" "$MOUNT/.VolumeIcon.icns"
+cp "$MACOS/Resources/DMG/VolumeIcon.icns" "$MOUNT/.VolumeIcon.icns"
 chflags hidden "$MOUNT/.VolumeIcon.icns"
 xcrun SetFile -a V "$MOUNT/.VolumeIcon.icns"
 xcrun SetFile -a C "$MOUNT"

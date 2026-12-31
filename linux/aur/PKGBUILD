@@ -1,0 +1,39 @@
+# Maintainer: Calling Codes <https://callingcodes.com/fivebars/support>
+pkgname=fivebarsd
+pkgver=1.1.0
+pkgrel=1
+pkgdesc='Connection quality daemon behind the Fivebars widgets for Omarchy and Waybar'
+arch=('x86_64' 'aarch64')
+url='https://github.com/callingcodes/fivebars'
+license=('MIT')
+depends=('glibc' 'gcc-libs')
+makedepends=('cargo')
+optdepends=('libnotify: connection up/down desktop notifications'
+            'glib2: sleep and wake detection via gdbus')
+options=('!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "fivebars-$pkgver/linux/fivebarsd"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd "fivebars-$pkgver/linux/fivebarsd"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --release --locked
+}
+
+check() {
+  cd "fivebars-$pkgver/linux/fivebarsd"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo test --locked
+}
+
+package() {
+  cd "fivebars-$pkgver"
+  install -Dm755 linux/fivebarsd/target/release/fivebarsd "$pkgdir/usr/bin/fivebarsd"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

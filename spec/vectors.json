@@ -1,0 +1,1287 @@
+{
+  "spec_version": 1,
+  "conventions": {
+    "units": "Times and intervals are monotonic seconds unless a key ends in _ms.",
+    "tolerance": "Compare score, loss_percent and average_ms within 1e-9. Everything else is exact.",
+    "quality_scorer": "Run the evaluations in order on the same ping list. pending is the list left after each evaluation, oldest first.",
+    "steps": "Run steps in order on one instance. Expectations written on a step hold right after that step.",
+    "ping_ledger": "session and all_time are the counters after the last step. reset_all_time loads the saved counter in to, or an empty one when it is null.",
+    "watchdog": "The clock starts at 0. Create the watchdog at 0 with the config for the timeout and interval. run advances 1 s at a time up to and including until: each second, apply the each rules in order, then tick. A rule's when is always, resolving (a start is in flight when the rule is reached) or multiple_of (the clock is a multiple of secs). Other steps act at the current clock. expect lists every action returned since the previous expect, in order."
+  },
+  "quality_scorer": {
+    "evaluate": [
+      {
+        "name": "fast replies score perfect",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [
+          {"id": 0, "sent": 990, "reply": 990.02},
+          {"id": 1, "sent": 991, "reply": 991.02},
+          {"id": 2, "sent": 992, "reply": 992.02},
+          {"id": 3, "sent": 993, "reply": 993.02},
+          {"id": 4, "sent": 994, "reply": 994.02},
+          {"id": 5, "sent": 995, "reply": 995.02},
+          {"id": 6, "sent": 996, "reply": 996.02},
+          {"id": 7, "sent": 997, "reply": 997.02},
+          {"id": 8, "sent": 998, "reply": 998.02},
+          {"id": 9, "sent": 999, "reply": 999.02}
+        ],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": 1,
+            "loss_percent": 0,
+            "newly_lost": [],
+            "pending": [
+              {"id": 0, "lost": false},
+              {"id": 1, "lost": false},
+              {"id": 2, "lost": false},
+              {"id": 3, "lost": false},
+              {"id": 4, "lost": false},
+              {"id": 5, "lost": false},
+              {"id": 6, "lost": false},
+              {"id": 7, "lost": false},
+              {"id": 8, "lost": false},
+              {"id": 9, "lost": false}
+            ]
+          }
+        ]
+      },
+      {
+        "name": "latency between the thresholds decays linearly",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 995, "reply": 995.55}],
+        "evaluations": [{"now": 1000, "score": 0.5, "loss_percent": 0, "newly_lost": [], "pending": [{"id": 1, "lost": false}]}]
+      },
+      {
+        "name": "reply slower than the high threshold scores below zero",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 995, "reply": 996.9}],
+        "evaluations": [{"now": 1000, "score": -1, "loss_percent": 0, "newly_lost": [], "pending": [{"id": 1, "lost": false}]}]
+      },
+      {
+        "name": "young unanswered ping is not scored",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 999.5, "reply": null}],
+        "evaluations": [{"now": 1000, "score": null, "loss_percent": 0, "newly_lost": [], "pending": [{"id": 1, "lost": false}]}]
+      },
+      {
+        "name": "slow unanswered ping is scored by its age",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 998, "reply": null}],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": -1.1111111111111112,
+            "loss_percent": 0,
+            "newly_lost": [],
+            "pending": [{"id": 1, "lost": false}]
+          }
+        ]
+      },
+      {
+        "name": "ping is not lost at exactly the timeout",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 996, "reply": null}],
+        "evaluations": [
+          {"now": 1000, "score": -2.5, "loss_percent": 0, "newly_lost": [], "pending": [{"id": 1, "lost": false}]},
+          {"now": 1000.5, "score": -2.5, "loss_percent": 100, "newly_lost": [1], "pending": [{"id": 1, "lost": true}]}
+        ]
+      },
+      {
+        "name": "timed-out ping is newly lost once",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 995, "reply": null}, {"id": 2, "sent": 998.5, "reply": 998.51}],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": -0.5909090909090908,
+            "loss_percent": 50,
+            "newly_lost": [1],
+            "pending": [{"id": 1, "lost": true}, {"id": 2, "lost": false}]
+          },
+          {
+            "now": 1000,
+            "score": -0.5909090909090908,
+            "loss_percent": 50,
+            "newly_lost": [],
+            "pending": [{"id": 1, "lost": true}, {"id": 2, "lost": false}]
+          }
+        ]
+      },
+      {
+        "name": "reply later than the timeout is lost",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 990, "reply": 995}],
+        "evaluations": [{"now": 1000, "score": -2.5, "loss_percent": 100, "newly_lost": [1], "pending": [{"id": 1, "lost": true}]}]
+      },
+      {
+        "name": "pings outside the window expire",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [
+          {"id": 1, "sent": 969, "reply": 969.01},
+          {"id": 2, "sent": 970, "reply": 970.01},
+          {"id": 3, "sent": 998, "reply": 998.01}
+        ],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": 1,
+            "loss_percent": 0,
+            "newly_lost": [],
+            "pending": [{"id": 2, "lost": false}, {"id": 3, "lost": false}]
+          }
+        ]
+      },
+      {
+        "name": "empty window has no score and no loss",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 960, "reply": 960.01}],
+        "evaluations": [{"now": 1000, "score": null, "loss_percent": 0, "newly_lost": [], "pending": []}]
+      },
+      {
+        "name": "old loss weighs less",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 990, "reply": null}, {"id": 2, "sent": 998, "reply": 998.01}],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": -0.5909090909090908,
+            "loss_percent": 50,
+            "newly_lost": [1],
+            "pending": [{"id": 1, "lost": true}, {"id": 2, "lost": false}]
+          }
+        ]
+      },
+      {
+        "name": "recent loss weighs 1.2x more",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "pings": [{"id": 1, "sent": 990, "reply": 990.01}, {"id": 2, "sent": 995, "reply": null}],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": -0.9090909090909091,
+            "loss_percent": 50,
+            "newly_lost": [2],
+            "pending": [{"id": 1, "lost": false}, {"id": 2, "lost": true}]
+          }
+        ]
+      },
+      {
+        "name": "5 s interval keeps ten pings and weighs them per ping",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 5,
+        "pings": [
+          {"id": 0, "sent": 950, "reply": 950.02},
+          {"id": 1, "sent": 955, "reply": 955.02},
+          {"id": 2, "sent": 960, "reply": 960.02},
+          {"id": 3, "sent": 965, "reply": 965.02},
+          {"id": 4, "sent": 970, "reply": 970.02},
+          {"id": 5, "sent": 975, "reply": 975.02},
+          {"id": 6, "sent": 980, "reply": 980.02},
+          {"id": 7, "sent": 985, "reply": 985.02},
+          {"id": 8, "sent": 990, "reply": 990.02},
+          {"id": 9, "sent": 995, "reply": null}
+        ],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": 0.3043086257583276,
+            "loss_percent": 10,
+            "newly_lost": [9],
+            "pending": [
+              {"id": 0, "lost": false},
+              {"id": 1, "lost": false},
+              {"id": 2, "lost": false},
+              {"id": 3, "lost": false},
+              {"id": 4, "lost": false},
+              {"id": 5, "lost": false},
+              {"id": 6, "lost": false},
+              {"id": 7, "lost": false},
+              {"id": 8, "lost": false},
+              {"id": 9, "lost": true}
+            ]
+          }
+        ]
+      },
+      {
+        "name": "30 s interval drops only pings older than 300 s",
+        "slow_ping_threshold_ms": 100,
+        "timeout_secs": 4,
+        "ping_interval_secs": 30,
+        "pings": [
+          {"id": 0, "sent": 640, "reply": 640.02},
+          {"id": 1, "sent": 670, "reply": 670.02},
+          {"id": 2, "sent": 700, "reply": 700.02},
+          {"id": 3, "sent": 730, "reply": 730.02},
+          {"id": 4, "sent": 760, "reply": 760.02},
+          {"id": 5, "sent": 790, "reply": 790.02},
+          {"id": 6, "sent": 820, "reply": 820.02},
+          {"id": 7, "sent": 850, "reply": 850.02},
+          {"id": 8, "sent": 880, "reply": 880.02},
+          {"id": 9, "sent": 910, "reply": 910.02},
+          {"id": 10, "sent": 940, "reply": 940.02},
+          {"id": 11, "sent": 970, "reply": 970.02}
+        ],
+        "evaluations": [
+          {
+            "now": 1000,
+            "score": 1,
+            "loss_percent": 0,
+            "newly_lost": [],
+            "pending": [
+              {"id": 2, "lost": false},
+              {"id": 3, "lost": false},
+              {"id": 4, "lost": false},
+              {"id": 5, "lost": false},
+              {"id": 6, "lost": false},
+              {"id": 7, "lost": false},
+              {"id": 8, "lost": false},
+              {"id": 9, "lost": false},
+              {"id": 10, "lost": false},
+              {"id": 11, "lost": false}
+            ]
+          }
+        ]
+      }
+    ],
+    "bars": [
+      {"score": -2.5, "expected": 1},
+      {"score": 0, "expected": 1},
+      {"score": 0.19, "expected": 1},
+      {"score": 0.2, "expected": 2},
+      {"score": 0.79, "expected": 4},
+      {"score": 0.8, "expected": 5},
+      {"score": 1.0, "expected": 5}
+    ]
+  },
+  "ping_interval": {
+    "averaging_window": [
+      {"ping_interval_secs": 1, "expected": 30},
+      {"ping_interval_secs": 2, "expected": 30},
+      {"ping_interval_secs": 3, "expected": 30},
+      {"ping_interval_secs": 5, "expected": 50},
+      {"ping_interval_secs": 7, "expected": 70},
+      {"ping_interval_secs": 10, "expected": 100},
+      {"ping_interval_secs": 15, "expected": 150},
+      {"ping_interval_secs": 30, "expected": 300},
+      {"ping_interval_secs": 45, "expected": 450},
+      {"ping_interval_secs": 60, "expected": 600}
+    ],
+    "clamped": [
+      {"input": 1, "expected": 1},
+      {"input": 3, "expected": 3},
+      {"input": 45, "expected": 45},
+      {"input": 60, "expected": 60},
+      {"input": 0, "expected": 1},
+      {"input": -5, "expected": 1},
+      {"input": 120, "expected": 60},
+      {"input": 2.4, "expected": 2},
+      {"input": 2.5, "expected": 3},
+      {"input": 2.6, "expected": 3}
+    ],
+    "parse": [
+      {"input": "5", "expected": 5},
+      {"input": " 45 ", "expected": 45},
+      {"input": "0", "expected": 1},
+      {"input": "120", "expected": 60},
+      {"input": "2.6", "expected": 3},
+      {"input": "", "expected": null},
+      {"input": "abc", "expected": null},
+      {"input": "5s", "expected": null},
+      {"input": "inf", "expected": 60},
+      {"input": "-inf", "expected": 1},
+      {"input": "nan", "expected": 1}
+    ],
+    "watchdog_config": [
+      {
+        "timeout_secs": 4,
+        "ping_interval_secs": 1,
+        "expected": {
+          "reply_timeout": 8,
+          "max_silence": 20,
+          "grace": 10,
+          "retry_delay": 2,
+          "min_restart_interval": 2,
+          "max_restart_interval": 15,
+          "resolution_timeout": 10
+        }
+      },
+      {
+        "timeout_secs": 4,
+        "ping_interval_secs": 2,
+        "expected": {
+          "reply_timeout": 12,
+          "max_silence": 24,
+          "grace": 10,
+          "retry_delay": 2,
+          "min_restart_interval": 2,
+          "max_restart_interval": 15,
+          "resolution_timeout": 10
+        }
+      },
+      {
+        "timeout_secs": 4,
+        "ping_interval_secs": 5,
+        "expected": {
+          "reply_timeout": 24,
+          "max_silence": 36,
+          "grace": 10,
+          "retry_delay": 2,
+          "min_restart_interval": 2,
+          "max_restart_interval": 15,
+          "resolution_timeout": 10
+        }
+      },
+      {
+        "timeout_secs": 4,
+        "ping_interval_secs": 15,
+        "expected": {
+          "reply_timeout": 64,
+          "max_silence": 76,
+          "grace": 10,
+          "retry_delay": 2,
+          "min_restart_interval": 2,
+          "max_restart_interval": 15,
+          "resolution_timeout": 10
+        }
+      },
+      {
+        "timeout_secs": 4,
+        "ping_interval_secs": 30,
+        "expected": {
+          "reply_timeout": 64,
+          "max_silence": 76,
+          "grace": 10,
+          "retry_delay": 2,
+          "min_restart_interval": 2,
+          "max_restart_interval": 30,
+          "resolution_timeout": 10
+        }
+      },
+      {
+        "timeout_secs": 4,
+        "ping_interval_secs": 60,
+        "expected": {
+          "reply_timeout": 124,
+          "max_silence": 136,
+          "grace": 10,
+          "retry_delay": 2,
+          "min_restart_interval": 2,
+          "max_restart_interval": 60,
+          "resolution_timeout": 10
+        }
+      }
+    ]
+  },
+  "menu_bar_title": {
+    "format_ping": [
+      {"ping_ms": 0, "expected": "0ms"},
+      {"ping_ms": 5, "expected": "5ms"},
+      {"ping_ms": 48, "expected": "48ms"},
+      {"ping_ms": 99.4, "expected": "99ms"},
+      {"ping_ms": 99.6, "expected": "0.1s"},
+      {"ping_ms": 100, "expected": "0.1s"},
+      {"ping_ms": 149, "expected": "0.1s"},
+      {"ping_ms": 150, "expected": "0.2s"},
+      {"ping_ms": 400, "expected": "0.4s"},
+      {"ping_ms": 1234, "expected": "1.2s"},
+      {"ping_ms": 9949, "expected": "9.9s"},
+      {"ping_ms": 9950, "expected": "9.9s"},
+      {"ping_ms": 20000, "expected": "9.9s"}
+    ],
+    "format_title": [
+      {"ping_ms": 48, "loss_percent": 4.4, "expected": "48ms (4%)"},
+      {"ping_ms": 1234, "loss_percent": 100, "expected": "1.2s (99%)"},
+      {"ping_ms": 48, "loss_percent": 99.6, "expected": "48ms (99%)"},
+      {"ping_ms": 48, "loss_percent": 0, "expected": "48ms (0%)"},
+      {"ping_ms": 48, "loss_percent": null, "expected": "48ms"}
+    ],
+    "displayed_loss": [
+      {"loss_percent": 0, "expected": 0},
+      {"loss_percent": 0.4, "expected": 0},
+      {"loss_percent": 4.4, "expected": 4},
+      {"loss_percent": 9.4, "expected": 9},
+      {"loss_percent": 9.5, "expected": 10},
+      {"loss_percent": 12, "expected": 12},
+      {"loss_percent": 99.6, "expected": 99},
+      {"loss_percent": 100, "expected": 99}
+    ],
+    "widest_candidates": [
+      {"loss_digits": null, "expected": ["88ms", "8.8s", "Failed", "…"]},
+      {"loss_digits": 1, "expected": ["88ms (8%)", "8.8s (8%)", "Failed", "…"]},
+      {"loss_digits": 2, "expected": ["88ms (88%)", "8.8s (88%)", "Failed", "…"]}
+    ],
+    "shows_loss": [
+      {"loss_mode": "off", "gate_open": false, "expected": false},
+      {"loss_mode": "off", "gate_open": true, "expected": false},
+      {"loss_mode": "whenLossy", "gate_open": false, "expected": false},
+      {"loss_mode": "whenLossy", "gate_open": true, "expected": true},
+      {"loss_mode": "always", "gate_open": false, "expected": true},
+      {"loss_mode": "always", "gate_open": true, "expected": true}
+    ],
+    "hold_gate": [
+      {
+        "name": "stays closed without loss",
+        "gate": "loss_suffix",
+        "hold_secs": 10,
+        "steps": [{"now": 0, "active": false, "open": false}, {"now": 1, "active": false, "open": false}]
+      },
+      {
+        "name": "holds 10 s after the last loss",
+        "gate": "loss_suffix",
+        "hold_secs": 10,
+        "steps": [
+          {"now": 100, "active": true, "open": true},
+          {"now": 105, "active": true, "open": true},
+          {"now": 106, "active": false, "open": true},
+          {"now": 114.9, "active": false, "open": true},
+          {"now": 115, "active": false, "open": false},
+          {"now": 130, "active": false, "open": false}
+        ]
+      },
+      {
+        "name": "new loss during the hold restarts it",
+        "gate": "loss_suffix",
+        "hold_secs": 10,
+        "steps": [
+          {"now": 0, "active": true, "open": true},
+          {"now": 8, "active": false, "open": true},
+          {"now": 9, "active": true, "open": true},
+          {"now": 18, "active": false, "open": true},
+          {"now": 19, "active": false, "open": false}
+        ]
+      },
+      {
+        "name": "two-digit width holds 30 s",
+        "gate": "two_digit_loss",
+        "hold_secs": 30,
+        "steps": [
+          {"now": 0, "active": true, "open": true},
+          {"now": 29.9, "active": false, "open": true},
+          {"now": 30, "active": false, "open": false}
+        ]
+      }
+    ]
+  },
+  "address_selector": [
+    {
+      "name": "rotates after the response deadline",
+      "count": 2,
+      "deadline_secs": 4,
+      "steps": [
+        {"op": "sent", "at": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 1, "switched": false, "index": 0},
+        {"op": "sent", "at": 2, "switched": false, "index": 0},
+        {"op": "sent", "at": 3, "switched": false, "index": 0},
+        {"op": "sent", "at": 4, "switched": true, "index": 1}
+      ]
+    },
+    {
+      "name": "keeps a slow address that answers",
+      "count": 2,
+      "deadline_secs": 4,
+      "steps": [
+        {"op": "sent", "at": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 1, "switched": false, "index": 0},
+        {"op": "sent", "at": 2, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 3, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 4, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 5, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 6, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 7, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 8, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 9, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 10, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 11, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 12, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 13, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 14, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 15, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 16, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 17, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 18, "switched": false, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 19, "switched": false, "index": 0}
+      ]
+    },
+    {
+      "name": "late reply returns to the previous address",
+      "count": 2,
+      "deadline_secs": 4,
+      "steps": [
+        {"op": "sent", "at": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 1, "switched": false, "index": 0},
+        {"op": "sent", "at": 2, "switched": false, "index": 0},
+        {"op": "sent", "at": 3, "switched": false, "index": 0},
+        {"op": "sent", "at": 4, "switched": true, "index": 1},
+        {"op": "replied", "from": 0, "switched": true, "index": 0},
+        {"op": "replied", "from": 0, "switched": false, "index": 0}
+      ]
+    },
+    {
+      "name": "failed sends rotate and wrap around",
+      "count": 2,
+      "deadline_secs": 4,
+      "steps": [{"op": "send_failed", "switched": true, "index": 1}, {"op": "send_failed", "switched": true, "index": 0}]
+    },
+    {
+      "name": "single address never rotates",
+      "count": 1,
+      "deadline_secs": 1,
+      "steps": [
+        {"op": "sent", "at": 0, "switched": false, "index": 0},
+        {"op": "sent", "at": 5, "switched": false, "index": 0},
+        {"op": "send_failed", "switched": false, "index": 0}
+      ]
+    }
+  ],
+  "ping_ledger": [
+    {
+      "name": "running stats",
+      "steps": [
+        {"op": "sent", "id": 1, "counted": true},
+        {"op": "replied", "id": 1, "ms": 20, "within_timeout": true},
+        {"op": "sent", "id": 2, "counted": true},
+        {"op": "replied", "id": 2, "ms": 40, "within_timeout": true},
+        {"op": "sent", "id": 3, "counted": true},
+        {"op": "replied", "id": 3, "ms": 30, "within_timeout": true},
+        {"op": "sent", "id": 4, "counted": true},
+        {"op": "lost", "id": 4}
+      ],
+      "session": {"sent": 4, "replied": 3, "lost": 1, "loss_percent": 25, "average_ms": 30, "fastest_ms": 20, "slowest_ms": 40},
+      "all_time": {"sent": 4, "replied": 3, "lost": 1, "loss_percent": 25, "average_ms": 30, "fastest_ms": 20, "slowest_ms": 40}
+    },
+    {
+      "name": "session reset with pings in flight",
+      "steps": [
+        {"op": "sent", "id": 0, "counted": true},
+        {"op": "sent", "id": 1, "counted": true},
+        {"op": "sent", "id": 2, "counted": true},
+        {"op": "sent", "id": 3, "counted": true},
+        {"op": "sent", "id": 4, "counted": true},
+        {"op": "reset_session"},
+        {"op": "lost", "id": 0},
+        {"op": "lost", "id": 1},
+        {"op": "lost", "id": 2},
+        {"op": "lost", "id": 3},
+        {"op": "lost", "id": 4}
+      ],
+      "session": {"sent": 0, "replied": 0, "lost": 0, "loss_percent": 0, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0},
+      "all_time": {"sent": 5, "replied": 0, "lost": 5, "loss_percent": 100, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+    },
+    {
+      "name": "uncounted sends book no outcome",
+      "steps": [
+        {"op": "sent", "id": 1, "counted": false},
+        {"op": "replied", "id": 1, "ms": 20, "within_timeout": true},
+        {"op": "sent", "id": 2, "counted": true},
+        {"op": "replied", "id": 2, "ms": 30, "within_timeout": true}
+      ],
+      "session": {"sent": 1, "replied": 1, "lost": 0, "loss_percent": 0, "average_ms": 30, "fastest_ms": 30, "slowest_ms": 30},
+      "all_time": {"sent": 1, "replied": 1, "lost": 0, "loss_percent": 0, "average_ms": 30, "fastest_ms": 30, "slowest_ms": 30}
+    },
+    {
+      "name": "duplicate outcomes are ignored",
+      "steps": [
+        {"op": "sent", "id": 1, "counted": true},
+        {"op": "lost", "id": 1},
+        {"op": "replied", "id": 1, "ms": 5000, "within_timeout": false},
+        {"op": "lost", "id": 1}
+      ],
+      "session": {"sent": 1, "replied": 0, "lost": 1, "loss_percent": 100, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0},
+      "all_time": {"sent": 1, "replied": 0, "lost": 1, "loss_percent": 100, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+    },
+    {
+      "name": "late reply past the timeout is booked lost",
+      "steps": [
+        {"op": "sent", "id": 1, "counted": true},
+        {"op": "replied", "id": 1, "ms": 4200, "within_timeout": false},
+        {"op": "lost", "id": 1}
+      ],
+      "session": {"sent": 1, "replied": 0, "lost": 1, "loss_percent": 100, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0},
+      "all_time": {"sent": 1, "replied": 0, "lost": 1, "loss_percent": 100, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+    },
+    {
+      "name": "all-time reset loads another host",
+      "steps": [
+        {"op": "sent", "id": 1, "counted": true},
+        {
+          "op": "reset_all_time",
+          "to": {"sent": 1, "replied": 0, "lost": 0, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+        },
+        {"op": "lost", "id": 1}
+      ],
+      "session": {"sent": 1, "replied": 0, "lost": 1, "loss_percent": 100, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0},
+      "all_time": {"sent": 1, "replied": 0, "lost": 0, "loss_percent": 0, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+    },
+    {
+      "name": "all-time reset without a saved counter starts empty",
+      "steps": [
+        {"op": "sent", "id": 1, "counted": true},
+        {"op": "replied", "id": 1, "ms": 30, "within_timeout": true},
+        {"op": "reset_all_time", "to": null}
+      ],
+      "session": {"sent": 1, "replied": 1, "lost": 0, "loss_percent": 0, "average_ms": 30, "fastest_ms": 30, "slowest_ms": 30},
+      "all_time": {"sent": 0, "replied": 0, "lost": 0, "loss_percent": 0, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+    },
+    {
+      "name": "saved counter with more losses than sends clamps at 100 %",
+      "steps": [
+        {
+          "op": "reset_all_time",
+          "to": {"sent": 1, "replied": 0, "lost": 2, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+        }
+      ],
+      "session": {"sent": 0, "replied": 0, "lost": 0, "loss_percent": 0, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0},
+      "all_time": {"sent": 1, "replied": 0, "lost": 2, "loss_percent": 100, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+    },
+    {
+      "name": "untracked pings lose their booking",
+      "steps": [
+        {"op": "sent", "id": 1, "counted": true},
+        {"op": "sent", "id": 2, "counted": true},
+        {"op": "retain", "ids": [2]},
+        {"op": "lost", "id": 1},
+        {"op": "lost", "id": 2}
+      ],
+      "session": {"sent": 2, "replied": 0, "lost": 1, "loss_percent": 50, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0},
+      "all_time": {"sent": 2, "replied": 0, "lost": 1, "loss_percent": 50, "average_ms": 0, "fastest_ms": 0, "slowest_ms": 0}
+    }
+  ],
+  "down_reason": [
+    {
+      "path_satisfied": false,
+      "start_error": {"kind": "resolution", "detail": "nodename nor servname"},
+      "reason": "no_network",
+      "detail": null,
+      "last_error": "Could not resolve host: nodename nor servname"
+    },
+    {
+      "path_satisfied": false,
+      "start_error": {"kind": "socket", "detail": "EPERM"},
+      "reason": "no_network",
+      "detail": null,
+      "last_error": "Could not open ICMP socket: EPERM"
+    },
+    {"path_satisfied": false, "start_error": null, "reason": "no_network", "detail": null, "last_error": null},
+    {
+      "path_satisfied": true,
+      "start_error": {"kind": "resolution", "detail": "nodename nor servname"},
+      "reason": "host_not_found",
+      "detail": null,
+      "last_error": "Could not resolve host: nodename nor servname"
+    },
+    {
+      "path_satisfied": true,
+      "start_error": {"kind": "socket", "detail": "EPERM"},
+      "reason": "socket_error",
+      "detail": "EPERM",
+      "last_error": "Could not open ICMP socket: EPERM"
+    },
+    {"path_satisfied": true, "start_error": null, "reason": "no_replies", "detail": null, "last_error": null}
+  ],
+  "watchdog": [
+    {
+      "name": "outage announced once, then recovery",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 20, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "run", "until": 60, "each": []},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": true,
+          "events": [
+            {"at": 29, "action": "announce_down"},
+            {"at": 29, "action": "restart_pinger"},
+            {"at": 39, "action": "start_timed_out"},
+            {"at": 54, "action": "restart_pinger"}
+          ]
+        },
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": true, "events": [{"at": 60, "action": "announce_up"}]}
+      ]
+    },
+    {
+      "name": "restarts back off while down",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 20, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "run", "until": 200, "each": [{"when": "resolving", "do": "started"}]},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 29, "action": "announce_down"},
+            {"at": 29, "action": "restart_pinger"},
+            {"at": 45, "action": "restart_pinger"},
+            {"at": 61, "action": "restart_pinger"},
+            {"at": 77, "action": "restart_pinger"},
+            {"at": 93, "action": "restart_pinger"},
+            {"at": 109, "action": "restart_pinger"},
+            {"at": 125, "action": "restart_pinger"},
+            {"at": 141, "action": "restart_pinger"},
+            {"at": 157, "action": "restart_pinger"},
+            {"at": 173, "action": "restart_pinger"},
+            {"at": 189, "action": "restart_pinger"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "failing DNS is retried while down",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "run", "until": 200, "each": [{"when": "resolving", "do": "start_failed"}]},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 19, "action": "announce_down"},
+            {"at": 19, "action": "restart_pinger"},
+            {"at": 35, "action": "restart_pinger"},
+            {"at": 51, "action": "restart_pinger"},
+            {"at": 67, "action": "restart_pinger"},
+            {"at": 83, "action": "restart_pinger"},
+            {"at": 99, "action": "restart_pinger"},
+            {"at": 115, "action": "restart_pinger"},
+            {"at": 131, "action": "restart_pinger"},
+            {"at": 147, "action": "restart_pinger"},
+            {"at": 163, "action": "restart_pinger"},
+            {"at": 179, "action": "restart_pinger"},
+            {"at": 195, "action": "restart_pinger"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "path churn does not postpone detection",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {
+          "op": "run",
+          "until": 60,
+          "each": [{"when": "multiple_of", "secs": 3, "do": "network_changed"}, {"when": "resolving", "do": "started"}]
+        },
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 12, "action": "restart_pinger"},
+            {"at": 15, "action": "restart_pinger"},
+            {"at": 18, "action": "restart_pinger"},
+            {"at": 19, "action": "announce_down"},
+            {"at": 21, "action": "restart_pinger"},
+            {"at": 24, "action": "restart_pinger"},
+            {"at": 27, "action": "restart_pinger"},
+            {"at": 30, "action": "restart_pinger"},
+            {"at": 33, "action": "restart_pinger"},
+            {"at": 36, "action": "restart_pinger"},
+            {"at": 39, "action": "restart_pinger"},
+            {"at": 42, "action": "restart_pinger"},
+            {"at": 45, "action": "restart_pinger"},
+            {"at": 48, "action": "restart_pinger"},
+            {"at": 51, "action": "restart_pinger"},
+            {"at": 54, "action": "restart_pinger"},
+            {"at": 57, "action": "restart_pinger"},
+            {"at": 60, "action": "restart_pinger"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "path churn with failing DNS does not postpone detection",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {
+          "op": "run",
+          "until": 60,
+          "each": [{"when": "multiple_of", "secs": 3, "do": "network_changed"}, {"when": "resolving", "do": "start_failed"}]
+        },
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 12, "action": "restart_pinger"},
+            {"at": 14, "action": "restart_pinger"},
+            {"at": 17, "action": "restart_pinger"},
+            {"at": 19, "action": "announce_down"},
+            {"at": 20, "action": "restart_pinger"},
+            {"at": 23, "action": "restart_pinger"},
+            {"at": 26, "action": "restart_pinger"},
+            {"at": 29, "action": "restart_pinger"},
+            {"at": 32, "action": "restart_pinger"},
+            {"at": 35, "action": "restart_pinger"},
+            {"at": 38, "action": "restart_pinger"},
+            {"at": 41, "action": "restart_pinger"},
+            {"at": 44, "action": "restart_pinger"},
+            {"at": 47, "action": "restart_pinger"},
+            {"at": 50, "action": "restart_pinger"},
+            {"at": 53, "action": "restart_pinger"},
+            {"at": 56, "action": "restart_pinger"},
+            {"at": 59, "action": "restart_pinger"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "path churn after wake without a start is bounded by max silence",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "reset", "restart_after": 0, "new_host": false},
+        {
+          "op": "run",
+          "until": 30,
+          "each": [{"when": "multiple_of", "secs": 3, "do": "network_changed"}, {"when": "resolving", "do": "start_failed"}]
+        },
+        {
+          "op": "expect",
+          "status": "starting",
+          "is_resolving": false,
+          "events": [
+            {"at": 10, "action": "restart_pinger"},
+            {"at": 13, "action": "restart_pinger"},
+            {"at": 16, "action": "restart_pinger"},
+            {"at": 19, "action": "restart_pinger"},
+            {"at": 22, "action": "restart_pinger"},
+            {"at": 25, "action": "restart_pinger"},
+            {"at": 28, "action": "restart_pinger"}
+          ]
+        },
+        {
+          "op": "run",
+          "until": 31,
+          "each": [{"when": "multiple_of", "secs": 3, "do": "network_changed"}, {"when": "resolving", "do": "start_failed"}]
+        },
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": true,
+          "events": [{"at": 31, "action": "announce_down"}, {"at": 31, "action": "restart_pinger"}]
+        }
+      ]
+    },
+    {
+      "name": "slow resolution within 10 s is not restarted",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {
+          "op": "expect",
+          "status": "starting",
+          "is_resolving": true,
+          "events": [{"at": 0, "action": "restart_pinger"}]
+        },
+        {"op": "run", "until": 9, "each": []},
+        {"op": "expect", "status": "starting", "is_resolving": true, "events": []},
+        {"op": "started"},
+        {"op": "run", "until": 10, "each": []},
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": []}
+      ]
+    },
+    {
+      "name": "hung lookup is timed out at 10 s and retried",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {
+          "op": "expect",
+          "status": "starting",
+          "is_resolving": true,
+          "events": [{"at": 0, "action": "restart_pinger"}]
+        },
+        {"op": "run", "until": 9, "each": []},
+        {"op": "expect", "status": "starting", "is_resolving": true, "events": []},
+        {"op": "run", "until": 10, "each": []},
+        {"op": "expect", "status": "down", "is_resolving": false, "events": [{"at": 10, "action": "start_timed_out"}]},
+        {"op": "run", "until": 25, "each": []},
+        {"op": "expect", "status": "down", "is_resolving": true, "events": [{"at": 18, "action": "restart_pinger"}]},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": []}
+      ]
+    },
+    {
+      "name": "never up means no alerts",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "run", "until": 120, "each": [{"when": "resolving", "do": "start_failed"}]},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 0, "action": "restart_pinger"},
+            {"at": 3, "action": "restart_pinger"},
+            {"at": 6, "action": "restart_pinger"},
+            {"at": 9, "action": "restart_pinger"},
+            {"at": 18, "action": "restart_pinger"},
+            {"at": 34, "action": "restart_pinger"},
+            {"at": 50, "action": "restart_pinger"},
+            {"at": 66, "action": "restart_pinger"},
+            {"at": 82, "action": "restart_pinger"},
+            {"at": 98, "action": "restart_pinger"},
+            {"at": 114, "action": "restart_pinger"}
+          ]
+        },
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": []}
+      ]
+    },
+    {
+      "name": "failed starts during grace are retried",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "start_failed"},
+        {
+          "op": "expect",
+          "status": "starting",
+          "is_resolving": false,
+          "events": [{"at": 0, "action": "restart_pinger"}]
+        },
+        {"op": "run", "until": 5, "each": [{"when": "resolving", "do": "start_failed"}]},
+        {
+          "op": "expect",
+          "status": "starting",
+          "is_resolving": true,
+          "events": [{"at": 2, "action": "restart_pinger"}, {"at": 5, "action": "restart_pinger"}]
+        },
+        {"op": "run", "until": 12, "each": [{"when": "resolving", "do": "start_failed"}]},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [{"at": 8, "action": "restart_pinger"}, {"at": 11, "action": "restart_pinger"}]
+        }
+      ]
+    },
+    {
+      "name": "wake grace then silent recovery",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 100, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "reset", "restart_after": 2, "new_host": false},
+        {"op": "run", "until": 101, "each": []},
+        {"op": "expect", "status": "starting", "is_resolving": false, "events": []},
+        {"op": "run", "until": 102, "each": []},
+        {
+          "op": "expect",
+          "status": "starting",
+          "is_resolving": true,
+          "events": [{"at": 102, "action": "restart_pinger"}]
+        },
+        {"op": "start_failed"},
+        {"op": "run", "until": 105, "each": [{"when": "resolving", "do": "started"}]},
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 104, "action": "restart_pinger"}]}
+      ]
+    },
+    {
+      "name": "real outage after wake is announced once",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 100, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "reset", "restart_after": 2, "new_host": false},
+        {"op": "run", "until": 160, "each": [{"when": "resolving", "do": "started"}]},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": true,
+          "events": [
+            {"at": 102, "action": "restart_pinger"},
+            {"at": 112, "action": "announce_down"},
+            {"at": 112, "action": "restart_pinger"},
+            {"at": 128, "action": "restart_pinger"},
+            {"at": 144, "action": "restart_pinger"},
+            {"at": 160, "action": "restart_pinger"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "down before sleep pairs with up after wake",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "run", "until": 30, "each": []},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 0, "action": "restart_pinger"},
+            {"at": 19, "action": "announce_down"},
+            {"at": 19, "action": "restart_pinger"},
+            {"at": 29, "action": "start_timed_out"}
+          ]
+        },
+        {"op": "reset", "restart_after": 2, "new_host": false},
+        {"op": "run", "until": 34, "each": [{"when": "resolving", "do": "started"}]},
+        {
+          "op": "expect",
+          "status": "starting",
+          "is_resolving": false,
+          "events": [{"at": 32, "action": "restart_pinger"}]
+        },
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 34, "action": "announce_up"}]}
+      ]
+    },
+    {
+      "name": "new host forgets confirmation",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "run", "until": 60, "each": [{"when": "resolving", "do": "started"}]},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 10, "action": "restart_pinger"},
+            {"at": 20, "action": "restart_pinger"},
+            {"at": 36, "action": "restart_pinger"},
+            {"at": 52, "action": "restart_pinger"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "alerts off means no announcements",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": false,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "run", "until": 40, "each": []},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 0, "action": "restart_pinger"},
+            {"at": 19, "action": "restart_pinger"},
+            {"at": 29, "action": "start_timed_out"}
+          ]
+        },
+        {"op": "set_alerts", "enabled": true},
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": []}
+      ]
+    },
+    {
+      "name": "alerts turned off during the outage silence the up",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "run", "until": 30, "each": []},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": false,
+          "events": [
+            {"at": 0, "action": "restart_pinger"},
+            {"at": 19, "action": "announce_down"},
+            {"at": 19, "action": "restart_pinger"},
+            {"at": 29, "action": "start_timed_out"}
+          ]
+        },
+        {"op": "set_alerts", "enabled": false},
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": []},
+        {"op": "set_alerts", "enabled": true},
+        {"op": "run", "until": 40, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "run", "until": 60, "each": []},
+        {"op": "reply"},
+        {
+          "op": "expect",
+          "status": "up",
+          "is_resolving": false,
+          "events": [
+            {"at": 49, "action": "announce_down"},
+            {"at": 49, "action": "restart_pinger"},
+            {"at": 59, "action": "start_timed_out"},
+            {"at": 60, "action": "announce_up"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "slow lookup after a path change gets a full reply window",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 1,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 10, "each": [{"when": "always", "do": "reply"}]},
+        {"op": "run", "until": 11, "each": []},
+        {"op": "network_changed"},
+        {
+          "op": "expect",
+          "status": "up",
+          "is_resolving": true,
+          "events": [{"at": 0, "action": "restart_pinger"}, {"at": 11, "action": "restart_pinger"}]
+        },
+        {"op": "run", "until": 20, "each": []},
+        {"op": "expect", "status": "down", "is_resolving": true, "events": [{"at": 19, "action": "announce_down"}]},
+        {"op": "started"},
+        {"op": "run", "until": 22, "each": []},
+        {"op": "expect", "status": "down", "is_resolving": false, "events": []},
+        {"op": "reply"},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 22, "action": "announce_up"}]}
+      ]
+    },
+    {
+      "name": "a 30 s interval is declared down only past 64 s of silence",
+      "ping_timeout_secs": 4,
+      "ping_interval_secs": 30,
+      "alerts_enabled": true,
+      "steps": [
+        {"op": "reset", "restart_after": 0, "new_host": true},
+        {"op": "run", "until": 1, "each": []},
+        {"op": "started"},
+        {"op": "reply"},
+        {"op": "run", "until": 65, "each": []},
+        {"op": "expect", "status": "up", "is_resolving": false, "events": [{"at": 0, "action": "restart_pinger"}]},
+        {"op": "run", "until": 66, "each": []},
+        {
+          "op": "expect",
+          "status": "down",
+          "is_resolving": true,
+          "events": [{"at": 66, "action": "announce_down"}, {"at": 66, "action": "restart_pinger"}]
+        }
+      ]
+    }
+  ]
+}
