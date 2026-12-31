@@ -5,17 +5,20 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import qs.Commons as Commons
 import qs.Ui as Ui
+import "SettingsModel.js" as SettingsModel
 
 Ui.PopupCard {
   id: root
+
+  signal openSettingsRequested(bool focusHost)
+  signal openAboutRequested()
 
   readonly property color foreground: Commons.Color.popups.text
   readonly property color secondary: Qt.alpha(foreground, 0.65)
   readonly property color tertiary: Qt.alpha(foreground, 0.35)
   readonly property bool isDown: FivebarsService.status === "down"
 
-  readonly property color brandGood: Commons.Color.popups.background.hslLightness > 0.5 ? "#248a3d" : "#30d158"
-  readonly property color good: Commons.Color.success ?? brandGood
+  readonly property color good: SettingsModel.goodColor(Commons.Color.popups.background.hslLightness > 0.5)
   // Omarchy 4.0 has no warning colour.
   readonly property color warn: Commons.Color.warning ?? "#ff9f0a"
   readonly property color bad: Commons.Color.urgent
@@ -295,6 +298,15 @@ Ui.PopupCard {
         }
       }
 
+      Ui.Button {
+        Layout.fillWidth: true
+        leftAlign: true
+        visible: root.isDown
+        foreground: root.foreground
+        text: "Change Host…"
+        onClicked: root.openSettingsRequested(true)
+      }
+
       Ui.PanelSeparator {
         Layout.fillWidth: true
         foreground: root.foreground
@@ -361,6 +373,32 @@ Ui.PopupCard {
               actions.confirming = false
             }
           }
+        }
+      }
+
+      Ui.PanelSeparator {
+        Layout.fillWidth: true
+        foreground: root.foreground
+      }
+
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Commons.Style.space(4)
+
+        Ui.Button {
+          Layout.fillWidth: true
+          leftAlign: true
+          foreground: root.foreground
+          text: "Settings…"
+          onClicked: root.openSettingsRequested(false)
+        }
+
+        Ui.Button {
+          Layout.fillWidth: true
+          leftAlign: true
+          foreground: root.foreground
+          text: "About Fivebars"
+          onClicked: root.openAboutRequested()
         }
       }
     }

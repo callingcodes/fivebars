@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell.Io
+import "SettingsModel.js" as SettingsModel
 
 // The one fivebarsd process, shared by the widgets of every monitor's bar. It runs while a widget is
 // attached: a QML singleton outlives the widgets, so it would otherwise ping on after the plugin is
@@ -20,6 +21,7 @@ QtObject {
   property var snapshot: null
   readonly property var current: snapshot ?? placeholder
 
+  readonly property string version: current.version ?? ""
   readonly property string status: current.status
   readonly property bool isConnecting: status === "starting" && current.score === null
   readonly property string qualityTitle: current.quality_title
@@ -44,6 +46,7 @@ QtObject {
     sent: 0, replied: 0, lost: 0, loss_percent: 0, average_ms: 0, fastest_ms: 0, slowest_ms: 0
   })
   readonly property var placeholder: ({
+    version: "",
     status: daemonAvailable ? "starting" : "down",
     quality_title: daemonAvailable ? "Connecting…" : "Not running",
     quality_tone: daemonAvailable ? "neutral" : "bad",
@@ -72,6 +75,16 @@ QtObject {
   property int exitCode: 0
   property string daemonLog: ""
   property string configLine: ""
+
+  function addressLineFor(targetHost) {
+    const isStale = connected && hostname !== targetHost
+    return SettingsModel.addressLine(
+      targetHost,
+      isStale ? "" : resolvedAddress,
+      isStale ? "starting" : status,
+      connected ? lastError : daemonError,
+      downReasonText)
+  }
 
   function attach() {
     users += 1

@@ -106,6 +106,7 @@ omarchy plugin add https://github.com/callingcodes/fivebars.git --enable
 ```
 
 Click the widget to open the 5-minute latency chart and stats panel. Change settings with
+**Settings…** in the panel, or with
 `omarchy bar set com.callingcodes.fivebars hostname example.com`.
 
 To remove the plugin and daemon:

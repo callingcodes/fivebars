@@ -84,7 +84,13 @@ After `omarchy plugin update`, run `omarchy restart shell`. QML can keep the old
 Omarchy refuses symlinks inside a plugin repository (`omarchy plugin validate`); `make lint` checks
 that no tracked symlink is added to this repository and that `manifest.json` matches [`VERSION`](../VERSION).
 
-Click the widget to open the panel. Settings go through `omarchy bar set`:
+Click the widget to open the panel. **Settings…** opens a window for every setting below except
+`daemonPath`, and **About Fivebars** shows the version. While the connection is down, **Change
+Host…** opens the settings at the host. Changes apply at once and are saved in
+`~/.config/omarchy/shell.json`. **Restore Default Settings** keeps your `daemonPath`.
+
+Both windows need Omarchy 4.5 or later. The widget and the panel also work on 4.0. On any version,
+you can change a setting from a terminal:
 
 ```sh
 omarchy bar set com.callingcodes.fivebars hostname example.com
@@ -130,7 +136,7 @@ lists every option.
 ## Test
 
 ```sh
-make test-linux    # unit tests, shared vectors and clippy
+make test-linux    # unit tests, shared vectors and clippy, needs node
 make smoke-linux   # runs the daemon against the loopback, needs uv
 ```
 

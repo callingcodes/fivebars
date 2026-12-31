@@ -1,3 +1,7 @@
 singleton FivebarsService 1.0 FivebarsService.qml
+AboutWindow 1.0 AboutWindow.qml
+BarWidget 1.0 BarWidget.qml
+ModalWindow 1.0 ModalWindow.qml
 Panel 1.0 Panel.qml
+SettingsWindow 1.0 SettingsWindow.qml
 SignalBars 1.0 SignalBars.qml

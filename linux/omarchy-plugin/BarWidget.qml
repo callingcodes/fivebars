@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons as Commons
 import qs.Ui as Ui
+import "SettingsModel.js" as SettingsModel
 
 Ui.BarWidget {
   id: root
@@ -9,46 +10,53 @@ Ui.BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  readonly property string display: choice("display", ["iconAndText", "iconOnly", "textOnly"], "iconAndText")
+  readonly property var config: SettingsModel.normalizeSettings(settings)
   readonly property bool isDown: FivebarsService.status === "down"
   readonly property color foreground: isDown
     ? (bar?.urgent ?? Commons.Color.urgent)
     : (bar?.barForeground ?? Commons.Color.foreground)
 
   property bool popupOpen: false
+  property var activeModal: null
 
   // The bar and the popup close the panel through this name.
   function close() {
     popupOpen = false
   }
 
-  // `omarchy bar set` stores strings unless it is told --json, and the daemon refuses a whole
-  // command over one value of the wrong type.
-  function choice(name, options, fallback) {
-    const value = setting(name, fallback)
-    return options.includes(value) ? value : fallback
+  function openSettings(focusHost) {
+    popupOpen = false
+    activeModal = { kind: "settings", focusHost: !!focusHost }
   }
 
-  function wholeNumber(name, min, max, fallback) {
-    const value = Math.round(Number(setting(name, fallback)))
-    return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
+  function openAbout() {
+    popupOpen = false
+    activeModal = { kind: "about" }
   }
 
-  function text(name, fallback) {
-    return String(setting(name, fallback)).trim() || fallback
+  function closeModal() {
+    activeModal = null
+  }
+
+  function applyEntry(entry) {
+    settings = entry
+    bar?.shell?.updateEntryInline?.(moduleName, entry)
+  }
+
+  function persistSettings(patch) {
+    applyEntry(SettingsModel.mergeEntry(settings, moduleName, patch))
+  }
+
+  function restoreDefaultSettings() {
+    applyEntry(SettingsModel.restoreDefaultsEntry(settings, moduleName))
   }
 
   function applySettings() {
-    FivebarsService.daemonPath = text("daemonPath", "fivebarsd")
-    FivebarsService.applyConfig({
-      hostname: text("hostname", "1.1.1.1"),
-      ping_interval_secs: wholeNumber("pingIntervalSecs", 1, 60, 1),
-      slow_ping_threshold_ms: wholeNumber("slowPingThresholdMs", 50, 2000, 100),
-      loss_mode: choice("lossMode", ["off", "whenLossy", "always"], "whenLossy"),
-      notifications: String(setting("notifications", false)) === "true"
-    })
+    FivebarsService.daemonPath = config.daemonPath
+    FivebarsService.applyConfig(SettingsModel.buildDaemonConfig(config))
   }
 
+  onPopupOpenChanged: if (popupOpen) closeModal()
   // Later, because the empty default announces itself too, before the bar hands over the real ones.
   onSettingsChanged: Qt.callLater(applySettings)
   Component.onCompleted: FivebarsService.attach()
@@ -78,7 +86,7 @@ Ui.BarWidget {
       verticalItemAlignment: Grid.AlignVCenter
 
       Item {
-        visible: root.display !== "textOnly"
+        visible: root.config.display !== "textOnly"
         width: bars.width
         height: bars.height
 
@@ -104,7 +112,7 @@ Ui.BarWidget {
       }
 
       Item {
-        visible: root.display !== "iconOnly"
+        visible: root.config.display !== "iconOnly"
         width: root.vertical ? title.height : title.width
         height: root.vertical ? title.width : title.height
 
@@ -142,5 +150,28 @@ Ui.BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
+    onOpenSettingsRequested: focusHost => root.openSettings(focusHost)
+    onOpenAboutRequested: root.openAbout()
+  }
+
+  // Loaded by URL, because Omarchy 4.0 has no Ui.OverlayWindow: there these windows fail to load,
+  // and the widget still works.
+  Loader {
+    readonly property url window: ({
+      settings: Qt.resolvedUrl("SettingsWindow.qml"),
+      about: Qt.resolvedUrl("AboutWindow.qml")
+    })[root.activeModal?.kind ?? ""] ?? ""
+
+    onWindowChanged: {
+      if (window.toString() === "") {
+        setSource("")
+        return
+      }
+      const props = root.activeModal?.kind === "settings"
+        ? { widget: root, focusHost: root.activeModal.focusHost }
+        : { widget: root }
+      setSource(window, props)
+    }
+    onStatusChanged: if (status === Loader.Error) Qt.callLater(root.closeModal)
   }
 }
