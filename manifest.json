@@ -4,6 +4,7 @@
   "name": "Fivebars",
   "version": "1.1.0",
   "author": "Calling Codes",
+  "license": "MIT",
   "description": "Connection quality as five signal bars, with the latest ping, packet loss and a 5-minute chart",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "linux/omarchy-plugin/BarWidget.qml" },

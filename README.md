@@ -78,13 +78,42 @@ and updates need the bundled app.
 
 ### Linux and Omarchy
 
-Requires Rust 1.88 or later. See [linux/README.md](linux/README.md) for full setup, Waybar config,
-and the Arch `PKGBUILD`.
+Requires the `fivebarsd` daemon on your `PATH` (optional: `libnotify` for connection alerts,
+`glib2` for `gdbus` sleep/wake detection). See [linux/README.md](linux/README.md) for Waybar
+configuration and the Arch `PKGBUILD`.
+
+Install a prebuilt static binary from GitHub Releases (replace `x86_64` with `aarch64` on ARM):
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSLO https://github.com/callingcodes/fivebars/releases/latest/download/fivebarsd-linux-x86_64.tar.gz
+curl -fsSLO https://github.com/callingcodes/fivebars/releases/latest/download/SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt
+tar -xzf fivebarsd-linux-x86_64.tar.gz -C ~/.local/bin fivebarsd
+```
+
+Or build from source with Rust 1.88 or later:
 
 ```sh
 make build-linux
-sudo install -Dm755 linux/fivebarsd/target/release/fivebarsd /usr/local/bin/fivebarsd
+install -Dm755 linux/fivebarsd/target/release/fivebarsd ~/.local/bin/fivebarsd
+```
+
+Install and enable the Omarchy 4 bar widget:
+
+```sh
 omarchy plugin add https://github.com/callingcodes/fivebars.git --enable
+```
+
+Click the widget to open the 5-minute latency chart and stats panel. Change settings with
+`omarchy bar set com.callingcodes.fivebars hostname example.com`.
+
+To remove the plugin and daemon:
+
+```sh
+omarchy plugin disable com.callingcodes.fivebars
+omarchy plugin remove com.callingcodes.fivebars
+rm -f ~/.local/bin/fivebarsd
 ```
 
 Run `make test-linux` for unit tests, shared spec vectors, and clippy, and `make smoke-linux` for
@@ -174,6 +203,8 @@ Releases are notarized, signed for Sparkle and served from callingcodes.com by
 VERSION                           the version (single source)
 Makefile                          test, build, smoke, and lint entry points
 manifest.json                     Omarchy 4 plugin manifest (points into linux/omarchy-plugin/)
+preview.png                       Omarchy plugin marketplace preview
+.github/workflows/                Linux CI and GitHub Releases workflows
 spec/                             shared contract between macOS and Linux
   protocol.schema.json            NDJSON Snapshot/Command schema (Draft 2020-12)
   vectors.json                    135 golden test vectors run by both Swift and Rust tests
